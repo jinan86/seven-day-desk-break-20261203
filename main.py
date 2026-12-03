@@ -21,18 +21,50 @@ Day 7, 10:00, 5 min: 1. Shoulder rolls 5 each way. 2. Chin tuck 5 sec, x5. 3. Br
 
 Stop if anything hurts; keep every move slow and gentle."""
 
+MAX_CHARS = 1000
+
+
+def validate_entry(text: str) -> str | None:
+    """Return an error message if the entry fails a gate, else None."""
+    if not text.strip():
+        return "gate failed: entry is blank"
+    if not 1 <= len(text) <= MAX_CHARS:
+        return f"gate failed: entry is {len(text)} characters"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        return f"gate failed: entry is not valid UTF-8 ({exc})"
+    return None
+
+
+def write_entry(out_dir: Path, text: str) -> Path:
+    """Write the entry text as UTF-8 to entry.txt inside out_dir."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "entry.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
 
 def main() -> int:
     out_dir = Path(os.environ.get("OUTPUT_DIR", "/output"))
-    out_dir.mkdir(parents=True, exist_ok=True)
     text = ENTRY
-    if not (1 <= len(text) <= 1000) or not text.strip():
-        print(
-            f"gate failed: entry is {len(text)} characters",
-            file=sys.stderr,
-        )
+    error = validate_entry(text)
+    if error is not None:
+        print(error, file=sys.stderr)
         return 1
-    (out_dir / "entry.txt").write_text(text, encoding="utf-8")
+    try:
+        path = write_entry(out_dir, text)
+    except (OSError, UnicodeEncodeError) as exc:
+        print(f"gate failed: could not write entry.txt ({exc})", file=sys.stderr)
+        return 1
+    # Verify the written file round-trips byte-identically.
+    try:
+        if path.read_text(encoding="utf-8") != text:
+            print("gate failed: entry.txt does not match entry", file=sys.stderr)
+            return 1
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"gate failed: could not read back entry.txt ({exc})", file=sys.stderr)
+        return 1
     return 0
 
 
